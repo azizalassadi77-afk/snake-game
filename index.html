@@ -2,159 +2,102 @@
 <html lang="ar">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>لعبة الحنش - عزيز الأسدي</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>مغامرة عزيز الاحترافية</title>
     <style>
-        body {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-            background-color: #121212;
-            color: white;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            overflow: hidden;
-            touch-action: none;
-        }
-        canvas {
-            border: 4px solid #4CAF50;
-            background-color: #000;
-            border-radius: 10px;
-            box-shadow: 0 0 20px rgba(76, 175, 80, 0.4);
-            max-width: 90vw;
-            max-height: 60vh;
-        }
-        .score-board {
-            font-size: 24px;
-            margin-bottom: 15px;
-            font-weight: bold;
-            color: #4CAF50;
-        }
-        .controls {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 15px;
-            margin-top: 25px;
-        }
-        .btn {
-            width: 70px;
-            height: 70px;
-            background: #4CAF50;
-            border: none;
-            border-radius: 15px;
-            color: white;
-            font-size: 30px;
-            font-weight: bold;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 5px #2e7d32;
-            cursor: pointer;
-            user-select: none;
-        }
-        .btn:active {
-            box-shadow: none;
-            transform: translateY(4px);
-        }
-        .up { grid-column: 2; }
-        .left { grid-column: 1; }
-        .right { grid-column: 3; }
-        .down { grid-column: 2; }
+        body { margin: 0; overflow: hidden; background: #333; touch-action: none; font-family: 'Arial', sans-serif; }
+        canvas { display: block; }
+        #ui { position: absolute; top: 20px; left: 20px; color: white; font-size: 28px; font-weight: bold; text-shadow: 2px 2px 4px #000; z-index: 10; }
     </style>
 </head>
 <body>
-
-    <div class="score-board">النقاط: <span id="scoreVal">0</span></div>
-    <canvas id="snakeGame" width="400" height="400"></canvas>
-
-    <div class="controls">
-        <button class="btn up" onclick="changeDir('up')">↑</button>
-        <button class="btn left" onclick="changeDir('left')">←</button>
-        <button class="btn right" onclick="changeDir('right')">→</button>
-        <button class="btn down" onclick="changeDir('down')">↓</button>
-    </div>
+    <div id="ui">النقاط: <span id="score">0</span></div>
+    <canvas id="gameCanvas"></canvas>
 
     <script>
-        const canvas = document.getElementById("snakeGame");
-        const ctx = canvas.getContext("2d");
-        const scoreElement = document.getElementById("scoreVal");
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
 
-        let box = 20;
-        let snake = [{x: 10 * box, y: 10 * box}];
-        let food = {
-            x: Math.floor(Math.random() * 19 + 1) * box,
-            y: Math.floor(Math.random() * 19 + 1) * box
-        };
-        let d = "right";
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
         let score = 0;
+        let gameActive = true;
 
-        function changeDir(dir) {
-            if(dir == "up" && d != "down") d = "up";
-            else if(dir == "down" && d != "up") d = "down";
-            else if(dir == "left" && d != "right") d = "left";
-            else if(dir == "right" && d != "left") d = "right";
+        // تحميل صورك اللي رفعتها
+        const playerImg = new Image(); playerImg.src = 'player.png';
+        const obstacleImg = new Image(); obstacleImg.src = 'obstacle.png';
+        const backgroundImg = new Image(); backgroundImg.src = 'background.jpg';
+
+        const player = { x: 50, y: canvas.height / 2, width: 80, height: 70, velocity: 0 };
+        const obstacles = [];
+        const obsWidth = 70;
+        const obsGap = 280;
+
+        function createObstacle() {
+            const height = Math.random() * (canvas.height - obsGap - 100) + 50;
+            obstacles.push({ x: canvas.width, y: 0, width: obsWidth, height: height, passed: false, type: 'top' });
+            obstacles.push({ x: canvas.width, y: height + obsGap, width: obsWidth, height: canvas.height - height - obsGap, type: 'bottom' });
+        }
+
+        function update() {
+            if (!gameActive) return;
+            player.velocity += 0.25; // قوة الجاذبية
+            player.y += player.velocity;
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].x -= 5; // سرعة حركة الحواجز
+                
+                // كشف الاصطدام
+                if (player.x < obstacles[i].x + obstacles[i].width && player.x + player.width > obstacles[i].x &&
+                    player.y < obstacles[i].y + obstacles[i].height && player.y + player.height > obstacles[i].y) {
+                    gameActive = false;
+                    setTimeout(() => location.reload(), 500);
+                }
+                if (obstacles[i].x + obstacles[i].width < 0) obstacles.splice(i, 1);
+            }
+
+            if (obstacles.length > 0 && obstacles[0].x + obsWidth < player.x && !obstacles[0].passed) {
+                score++;
+                scoreElement.innerText = score;
+                obstacles[0].passed = true;
+            }
+            if (obstacles.length === 0 || obstacles[obstacles.length - 1].x < canvas.width - 350) createObstacle();
+            if (player.y > canvas.height || player.y < -50) { gameActive = false; location.reload(); }
         }
 
         function draw() {
-            ctx.fillStyle = "black";
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // رسم الحنش
-            for(let i = 0; i < snake.length; i++) {
-                ctx.fillStyle = (i == 0) ? "#4CAF50" : "#81C784";
-                ctx.fillRect(snake[i].x, snake[i].y, box, box);
-                ctx.strokeStyle = "#000";
-                ctx.strokeRect(snake[i].x, snake[i].y, box, box);
-            }
-
-            // رسم الأكل
-            ctx.fillStyle = "red";
-            ctx.beginPath();
-            ctx.arc(food.x + box/2, food.y + box/2, box/2, 0, Math.PI*2);
-            ctx.fill();
-
-            let snakeX = snake[0].x;
-            let snakeY = snake[0].y;
-
-            if(d == "up") snakeY -= box;
-            if(d == "down") snakeY += box;
-            if(d == "left") snakeX -= box;
-            if(d == "right") snakeX += box;
-
-            // إذا أكل الحنش
-            if(snakeX == food.x && snakeY == food.y) {
-                score++;
-                scoreElement.innerHTML = score;
-                food = {
-                    x: Math.floor(Math.random() * 19 + 1) * box,
-                    y: Math.floor(Math.random() * 19 + 1) * box
-                };
-            } else {
-                snake.pop();
-            }
-
-            let newHead = {x: snakeX, y: snakeY};
-
-            // خسارة (اصطدام بالحواف أو بالجسم)
-            if(snakeX < 0 || snakeX >= canvas.width || snakeY < 0 || snakeY >= canvas.height || collision(newHead, snake)) {
-                clearInterval(game);
-                alert("انتهت اللعبة! مجموع نقاطك: " + score);
-                location.reload();
-            }
-
-            snake.unshift(newHead);
+            // رسم الخلفية (صورتك)
+            ctx.drawImage(backgroundImg, 0, 0, canvas.width, canvas.height);
+            
+            // رسم الطيار (صورتك)
+            ctx.drawImage(playerImg, player.x, player.y, player.width, player.height);
+            
+            // رسم الحواجز (صورتك)
+            obstacles.forEach(obs => {
+                ctx.save();
+                if (obs.type === 'top') {
+                    // قلب الحاجز العلوي عشان يطلع شكله منطقي
+                    ctx.translate(obs.x + obs.width / 2, obs.y + obs.height / 2);
+                    ctx.rotate(Math.PI);
+                    ctx.drawImage(obstacleImg, -obs.width / 2, -obs.height / 2, obs.width, obs.height);
+                } else {
+                    ctx.drawImage(obstacleImg, obs.x, obs.y, obs.width, obs.height);
+                }
+                ctx.restore();
+            });
         }
 
-        function collision(head, array) {
-            for(let i = 0; i < array.length; i++) {
-                if(head.x == array[i].x && head.y == array[i].y) return true;
-            }
-            return false;
-        }
+        function loop() { update(); draw(); requestAnimationFrame(loop); }
+        
+        // التحكم باللمس
+        window.addEventListener('touchstart', (e) => { 
+            player.velocity = -6; 
+            e.preventDefault(); 
+        }, {passive: false});
 
-        let game = setInterval(draw, 120);
+        loop();
     </script>
 </body>
 </html>
